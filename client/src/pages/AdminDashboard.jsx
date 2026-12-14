@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import DashboardShell from '../components/DashboardShell';
+import { Alert } from '../components/ui';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -280,67 +282,28 @@ const AdminDashboard = () => {
   const pendingAffiliations = affiliations.filter(a => a.status === 'Pending').length;
 
   return (
-    <div className="container py-8 animate-fade-in">
-      <div className="flex flex-col md:flex-row gap-8">
+    <DashboardShell
+      identity={{
+        avatar: <Shield size={22} />,
+        title: 'System Admin',
+        subtitle: 'Root Access',
+      }}
+      tabs={[
+        { id: 'dashboard', label: 'Dashboard', icon: Activity },
+        { id: 'doctors', label: 'Manage Doctors', icon: Stethoscope },
+        { id: 'patients', label: 'Manage Patients', icon: Users },
+        { id: 'organizations', label: 'Manage Organizations', icon: Building2 },
+        { id: 'affiliations', label: 'Affiliations', icon: FileText, badge: pendingAffiliations || null },
+        { id: 'admins', label: 'Register Admin', icon: UserPlus },
+      ]}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      onLogout={handleLogout}
+      logoutLabel="Secure Logout"
+    >
         
-        {/* Sidebar */}
-        <div className="w-full md:w-64 shrink-0">
-          <div className="card sticky top-24 border-t-4 border-red-500">
-            <div className="flex flex-col items-center mb-6">
-              <div className="w-20 h-20 bg-red-100 text-red-600 rounded-full flex items-center justify-center text-3xl font-bold mb-4 shadow-md">
-                <Shield size={36} />
-              </div>
-              <h3 className="text-lg font-bold text-center">System Admin</h3>
-              <span className="mt-2 text-xs bg-red-100 text-red-700 px-3 py-1 rounded-full font-medium">
-                Root Access
-              </span>
-            </div>
-            
-            <nav className="flex flex-col gap-2">
-              <button onClick={() => setActiveTab('dashboard')} className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${activeTab === 'dashboard' ? 'bg-red-50 text-red-700 font-medium' : 'hover:bg-gray-50 text-muted'}`}>
-                <Activity size={20} /> Dashboard
-              </button>
-              <button onClick={() => setActiveTab('doctors')} className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${activeTab === 'doctors' ? 'bg-red-50 text-red-700 font-medium' : 'hover:bg-gray-50 text-muted'}`}>
-                <Stethoscope size={20} /> Manage Doctors
-              </button>
-              <button onClick={() => setActiveTab('patients')} className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${activeTab === 'patients' ? 'bg-red-50 text-red-700 font-medium' : 'hover:bg-gray-50 text-muted'}`}>
-                <Users size={20} /> Manage Patients
-              </button>
-              <button onClick={() => setActiveTab('organizations')} className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${activeTab === 'organizations' ? 'bg-red-50 text-red-700 font-medium' : 'hover:bg-gray-50 text-muted'}`}>
-                <Building2 size={20} /> Manage Organizations
-              </button>
-              <button onClick={() => setActiveTab('affiliations')} className={`flex items-center justify-between p-3 rounded-lg transition-colors ${activeTab === 'affiliations' ? 'bg-red-50 text-red-700 font-medium' : 'hover:bg-gray-50 text-muted'}`}>
-                <div className="flex items-center gap-3">
-                  <FileText size={20} /> Affiliations
-                </div>
-                {pendingAffiliations > 0 && (
-                  <span className="bg-amber-100 text-amber-800 text-xs px-2 py-0.5 rounded-full font-bold">
-                    {pendingAffiliations}
-                  </span>
-                )}
-              </button>
-              <button onClick={() => setActiveTab('admins')} className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${activeTab === 'admins' ? 'bg-red-50 text-red-700 font-medium' : 'hover:bg-gray-50 text-muted'}`}>
-                <UserPlus size={20} /> Register Admin
-              </button>
-              <button onClick={handleLogout} className="flex items-center gap-3 p-3 rounded-lg transition-colors hover:bg-gray-100 text-gray-700 mt-4 border border-transparent">
-                <LogOut size={20} /> Secure Logout
-              </button>
-            </nav>
-          </div>
-        </div>
-
-        {/* Main Content */}
-        <div className="flex-1">
-          {error && (
-            <div className="bg-red-50 text-red-600 p-4 rounded-lg shadow-sm mb-6 flex items-center gap-2">
-              <XCircle size={20} /> {error}
-            </div>
-          )}
-          {success && (
-            <div className="bg-green-50 text-green-700 p-4 rounded-lg shadow-sm mb-6 flex items-center gap-2">
-              <CheckCircle size={20} /> {success}
-            </div>
-          )}
+          <Alert tone="error">{error}</Alert>
+          <Alert tone="success">{success}</Alert>
 
           {activeTab === 'dashboard' && (
             <div className="card min-h-[500px] animate-fade-in">
@@ -987,7 +950,7 @@ const AdminDashboard = () => {
 
           {/* Admin Resolution Modal */}
           {resolveModal.open && resolveModal.affiliation && (
-            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+            <div className="modal-overlay">
               <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl animate-fade-in">
                 <div className="flex justify-between items-center mb-4 pb-3 border-b border-gray-100">
                   <div>
@@ -1115,9 +1078,7 @@ const AdminDashboard = () => {
               </div>
             </div>
           )}
-        </div>
-      </div>
-    </div>
+    </DashboardShell>
   );
 };
 

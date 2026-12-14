@@ -18,7 +18,7 @@ The backend provides separate functionality for **Patients, Doctors and Administ
 | Cookie Parser | HTTP cookie handling              |
 | bcrypt        | Password hashing                  |
 | Zod           | Request validation                |
-| Nodemailer    | Email and OTP delivery            |
+| Gmail API / Nodemailer | Email and OTP delivery (Gmail API primary, SMTP fallback) |
 | Morgan        | HTTP request logging              |
 | CORS          | Cross-origin requests             |
 | Helmet        | HTTP security headers             |
@@ -1143,3 +1143,21 @@ The backend is designed to provide separate role-based functionality for **Patie
 # 📄 License
 
 This project is developed as part of the MEDCARE AI application.
+
+## Email troubleshooting
+
+Verification, password-reset and notification emails go through `src/services/mail.service.js`.
+The server prints the email status when it starts (`[Mail] gmail_api is ready` or the exact problem).
+
+```bash
+npm run email:test                    # check credentials, sends nothing
+npm run email:test -- you@example.com # also send a real test email
+npm run email:token                   # create a new GOOGLE_REFRESH_TOKEN
+```
+
+Most common cause of "no email arrives": the Google OAuth consent screen is in **Testing** mode, so
+Google expires the refresh token after 7 days (`invalid_grant`). In Google Cloud Console set the
+consent screen to **In production**, run `npm run email:token`, and put the new token in `.env` and in
+your hosting provider's environment variables. Required variables: `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GMAIL_USER`. An optional SMTP fallback is configured
+with `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` (see `.env.example`).

@@ -3,6 +3,9 @@ const Organization = require("../models/organization.model");
 const config = require("../config/config");
 const OTPutil = require("../util/otp.util");
 
+// How long an emailed verification OTP stays valid (also printed in the email).
+const OTP_TTL_MINUTES = 10;
+
 /**
  * 1. Register a new Organization.
  * Validates uniqueness of email and registrationNumber.
@@ -45,7 +48,7 @@ const register = async (req, res) => {
 
         // Generate 6-digit OTP for email verification
         const otp = OTPutil.generateOTP();
-        const otpExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+        const otpExpiry = new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000);
 
         const newOrganization = await Organization.create({
             name: name.trim(),
@@ -65,16 +68,23 @@ const register = async (req, res) => {
             OTPExpiry: otpExpiry
         });
 
-        // Dispatch verification email
+        // Dispatch verification email. The account is already saved, so a delivery
+        // failure must not lose the registration - but it must be reported, otherwise
+        // the user waits for an email that will never arrive.
+        let emailSent = true;
         try {
-            await OTPutil.sendAccountVerificationMail(otp, normalizedEmail);
+            await OTPutil.sendAccountVerificationMail(otp, normalizedEmail, { expiresInMinutes: OTP_TTL_MINUTES });
         } catch (emailErr) {
-            console.warn(`[OrganizationRegister] Email dispatch failed for ${normalizedEmail}:`, emailErr.message);
+            emailSent = false;
+            console.error(`[OrganizationRegister] Verification email NOT delivered to ${normalizedEmail}: ${emailErr.code || ""} ${emailErr.message}`);
         }
 
         return res.status(201).json({
             status: "success",
-            msg: "Organization registered successfully. Please verify your email with the OTP sent.",
+            emailSent,
+            msg: emailSent
+                ? "Organization registered successfully. Please verify your email with the OTP sent."
+                : "Organization registered, but we couldn't send the verification email. Use \"Resend code\" on the next screen.",
             organization: {
                 id: newOrganization._id,
                 name: newOrganization.name,
@@ -198,17 +208,23 @@ const resendVerificationOtp = async (req, res) => {
 
         const otp = OTPutil.generateOTP();
         organization.resetOTP = otp;
-        organization.OTPExpiry = new Date(Date.now() + 10 * 60 * 1000);
+        organization.OTPExpiry = new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000);
         await organization.save();
 
         try {
-            await OTPutil.sendAccountVerificationMail(otp, normalizedEmail);
+            await OTPutil.sendAccountVerificationMail(otp, normalizedEmail, { expiresInMinutes: OTP_TTL_MINUTES });
         } catch (emailErr) {
-            console.warn(`[OrganizationResendOtp] Email dispatch failed for ${normalizedEmail}:`, emailErr.message);
+            console.error(`[OrganizationResendOtp] Verification email NOT delivered to ${normalizedEmail}: ${emailErr.code || ""} ${emailErr.message}`);
+            return res.status(503).json({
+                status: "failed",
+                emailSent: false,
+                msg: OTPutil.EMAIL_DELIVERY_FAILED_MSG
+            });
         }
 
         return res.status(200).json({
             status: "success",
+            emailSent: true,
             msg: "Verification OTP has been resent to your email."
         });
     } catch (error) {

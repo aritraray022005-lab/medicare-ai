@@ -5,6 +5,9 @@ dotenv.config();
 const express = require("express");
 const app = express();
 
+// Render terminates TLS in front of the app: trust the first proxy hop
+app.set("trust proxy", 1);
+
 const cookieParser = require("cookie-parser");
 const config = require("./src/config/config");
 const connectDb = require("./src/config/db.config");
@@ -19,6 +22,7 @@ const aiRoutes = require("./src/routes/ai.routes");
 const qaRoutes = require("./src/routes/qa.routes");
 const { defaultWorker } = require("./src/jobs/outboxWorker");
 const { defaultDurableWorker } = require("./src/jobs/durableJobWorker");
+const { verifyMailTransport } = require("./src/services/mail.service");
 const mongoose = require("mongoose");
 
 const morgan = require("morgan");
@@ -51,6 +55,18 @@ const allowedOrigins = [
 
   "https://medicare-c6gv1rmzu-aritra-rays-projects-c43f7a18.vercel.app"
 ];
+
+// Additional allowed origins can be supplied without editing code, e.g.
+//   CORS_ORIGINS=https://my-app.vercel.app,https://www.example.com
+// (CLIENT_URL is also accepted). Exact matches only - no wildcards.
+[process.env.CORS_ORIGINS, process.env.CLIENT_URL]
+  .filter(Boolean)
+  .flatMap((value) => value.split(","))
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean)
+  .forEach((origin) => {
+    if (!allowedOrigins.includes(origin)) allowedOrigins.push(origin);
+  });
 
 app.use(
   cors({
@@ -181,6 +197,21 @@ connectDb()
       // Start background workers with isTickBusy protection
       defaultWorker.startPolling(5000);
       defaultDurableWorker.startPolling(5000);
+
+      // OTP / notification emails are critical: check the mail transport at boot
+      // so a broken Gmail token is visible immediately instead of failing silently.
+      verifyMailTransport()
+        .then((report) => {
+          if (!report.configured) {
+            console.error("[Mail] NO EMAIL PROVIDER CONFIGURED - verification and reset emails will fail. Run: npm run email:test");
+            return;
+          }
+          report.results.forEach((r) => {
+            if (r.ok) console.log(`[Mail] ${r.provider} is ready`);
+            else console.error(`[Mail] ${r.provider} NOT working: ${r.error}${r.hint ? `\n  -> ${r.hint}` : ""}`);
+          });
+        })
+        .catch((err) => console.error("[Mail] Transport check failed:", err.message));
     });
 
     // Handle MongoDB disconnection and reconnection for workers

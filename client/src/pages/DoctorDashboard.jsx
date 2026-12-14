@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import DashboardShell from '../components/DashboardShell';
+import { Alert, Badge } from '../components/ui';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -499,99 +501,37 @@ const handleSubmitRoomRequest = async (e) => {
   const expiredAppointments = appointments.filter(a => a.status === 'Expired').length;
 
   return (
-    <div className="container py-8 animate-fade-in">
-      <div className="flex flex-col md:flex-row gap-8">
+    <DashboardShell
+      identity={{
+        avatar: profile?.profilePicture ? (
+          <img
+            src={profile.profilePicture.startsWith('http') ? profile.profilePicture : `/${profile.profilePicture.replace(/\\/g, '/')}`}
+            alt="Doctor Profile"
+          />
+        ) : (profile?.name?.charAt(0) || 'D'),
+        title: `Dr. ${profile?.name || ''}`,
+        subtitle: profile?.specialization || 'Doctor',
+        badges: profile?.isVerifiedByAdmin ? (
+          <Badge tone="success" icon={CheckCircle}>Verified</Badge>
+        ) : (
+          <Badge tone="warning" icon={Clock}>Pending Verification</Badge>
+        ),
+      }}
+      tabs={[
+        { id: 'appointments', label: 'Appointments', icon: Calendar },
+        { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+        { id: 'availability', label: 'Availability', icon: Clock },
+        { id: 'affiliations', label: 'Affiliations', icon: Building2 },
+        { id: 'rooms', label: 'Facility Rooms', icon: DoorOpen },
+        { id: 'settings', label: 'Settings', icon: User },
+      ]}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      onLogout={handleLogout}
+    >
         
-        {/* Sidebar */}
-        <div className="w-full md:w-64 shrink-0">
-          <div className="card sticky top-24">
-            <div className="flex flex-col items-center mb-6">
-              <div className="w-24 h-24 rounded-full overflow-hidden bg-gray-100 border-2 border-primary/20 flex items-center justify-center mb-4 shadow-md">
-                {profile?.profilePicture ? (
-                  <img 
-                    src={profile.profilePicture.startsWith('http') ? profile.profilePicture : `/${profile.profilePicture.replace(/\\/g, '/')}`} 
-                    alt="Doctor Profile" 
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-primary text-white flex items-center justify-center text-3xl font-bold">
-                    {profile?.name?.charAt(0) || 'D'}
-                  </div>
-                )}
-              </div>
-              <h3 className="text-lg font-bold text-center">Dr. {profile?.name}</h3>
-              <p className="text-muted text-sm text-center">{profile?.specialization || 'Doctor'}</p>
-              {profile?.isVerifiedByAdmin ? (
-                <span className="mt-2 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-medium flex items-center gap-1">
-                  <CheckCircle size={12} /> Verified
-                </span>
-              ) : (
-                <span className="mt-2 text-xs bg-orange-100 text-orange-700 px-2 py-1 rounded-full font-medium flex items-center gap-1">
-                  <Clock size={12} /> Pending Verification
-                </span>
-              )}
-            </div>
-            
-            <nav className="flex flex-col gap-2">
-              <button 
-                onClick={() => setActiveTab('appointments')}
-                className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${activeTab === 'appointments' ? 'bg-light text-primary font-medium' : 'hover:bg-gray-50 text-muted'}`}
-              >
-                <Calendar size={20} /> Appointments
-              </button>
-              <button 
-                onClick={() => setActiveTab('analytics')}
-                className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${activeTab === 'analytics' ? 'bg-light text-primary font-medium' : 'hover:bg-gray-50 text-muted'}`}
-              >
-                <BarChart3 size={20} /> Analytics
-              </button>
-              <button 
-                onClick={() => setActiveTab('availability')}
-                className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${activeTab === 'availability' ? 'bg-light text-primary font-medium' : 'hover:bg-gray-50 text-muted'}`}
-              >
-                <Clock size={20} /> Availability
-              </button>
-              <button
-                onClick={() => setActiveTab('affiliations')}
-                className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${activeTab === 'affiliations' ? 'bg-light text-primary font-medium' : 'hover:bg-gray-50 text-muted'}`}
-              >
-                <Building2 size={20} /> Affiliations
-              </button>
-              <button
-                onClick={() => setActiveTab('rooms')}
-                className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${activeTab === 'rooms' ? 'bg-light text-primary font-medium' : 'hover:bg-gray-50 text-muted'}`}
-              >
-                <DoorOpen size={20} /> Facility Rooms
-              </button>
-              <button
-                onClick={() => setActiveTab('settings')}
-                className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${activeTab === 'settings' ? 'bg-light text-primary font-medium' : 'hover:bg-gray-50 text-muted'}`}
-              >
-                <User size={20} /> Settings
-              </button>
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-3 p-3 rounded-lg transition-colors hover:bg-red-50 text-red-600 mt-4 border border-transparent hover:border-red-100"
-              >
-                <LogOut size={20} /> Logout
-              </button>
-            </nav>
-          </div>
-        </div>
-
-        {/* Main Content */}
-        <div className="flex-1">
-          {error && (
-            <div className="bg-red-50 text-red-600 p-4 rounded-lg shadow-sm mb-6 flex items-center gap-2">
-              <XCircle size={20} /> {error}
-            </div>
-          )}
-          
-          {message && (
-            <div className="bg-green-50 text-green-700 p-4 rounded-lg shadow-sm mb-6 flex items-center gap-2">
-              <CheckCircle size={20} /> {message}
-            </div>
-          )}
+          <Alert tone="error">{error}</Alert>
+          <Alert tone="success">{message}</Alert>
 
           {(!profile?.isEmailVerified || (!profile?.isVerifiedByAdmin && activeTab !== 'affiliations' && activeTab !== 'rooms' && activeTab !== 'appointments')) && activeTab !== 'settings' ? (
             <div className="card min-h-[500px] animate-fade-in flex flex-col items-center justify-center text-center p-8 bg-gradient-to-br from-white to-blue-50 border-2 border-primary/10">
@@ -1527,7 +1467,7 @@ const handleSubmitRoomRequest = async (e) => {
 
               {/* MODAL 1: REQUEST ROOM SLOT MODAL */}
               {requestModal.open && requestModal.slot && (
-                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="modal-overlay">
                   <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-scale-up border border-gray-100">
                     <div className="flex justify-between items-start mb-4">
                       <div>
@@ -1598,7 +1538,7 @@ const handleSubmitRoomRequest = async (e) => {
 
               {/* MODAL 2: CANCEL BOOKING MODAL */}
               {cancelBookingModal.open && (
-                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="modal-overlay">
                   <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-scale-up border border-gray-100">
                     <div className="flex justify-between items-start mb-4">
                       <div>
@@ -1712,9 +1652,7 @@ const handleSubmitRoomRequest = async (e) => {
               </div>
             </div>
           )}
-        </div>
-      </div>
-    </div>
+    </DashboardShell>
   );
 };
 

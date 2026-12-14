@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import DashboardShell from '../components/DashboardShell';
+import { Alert, Badge, PageHead, StatGrid, StatCard, SubTabs, EmptyState } from '../components/ui';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Building2, ShieldCheck, Clock, AlertTriangle, CheckCircle, MapPin, Phone, Mail, FileText, Settings, Users, Calendar, LogOut, Edit3, Plus, X, Power, PowerOff, RefreshCw, Trash2 } from 'lucide-react';
@@ -369,6 +371,22 @@ const OrganizationDashboard = () => {
     }
   };
 
+  const changeTab = (tab) => {
+    setError('');
+    setSuccess('');
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Load the numbers shown on the overview cards once the profile is available.
+  useEffect(() => {
+    if (!organization) return;
+    fetchAffiliations();
+    fetchRooms();
+    fetchOrgAppointments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [organization?._id]);
+
   const handleLogout = async () => {
     try {
       await axios.post('/api/organizations/auth/logout', {}, { withCredentials: true });
@@ -431,128 +449,64 @@ const OrganizationDashboard = () => {
   }
 
   return (
-    <div className="container py-8 animate-fade-in">
-      <div className="flex flex-col md:flex-row gap-8">
+    <DashboardShell
+      identity={{
+        avatar: <Building2 size={22} />,
+        title: organization.name,
+        subtitle: organization.type,
+        badges: (
+          <>
+            {organization.isBlocked ? (
+              <Badge tone="danger" icon={AlertTriangle}>Suspended</Badge>
+            ) : organization.isVerifiedByAdmin ? (
+              <Badge tone="success" icon={ShieldCheck}>Verified Facility</Badge>
+            ) : (
+              <Badge tone="warning" icon={Clock}>Pending Approval</Badge>
+            )}
+            <Badge tone="info" icon={CheckCircle}>Email Verified</Badge>
+          </>
+        ),
+      }}
+      tabs={[
+        { id: 'overview', label: 'Facility Overview', icon: Building2 },
+        { id: 'rooms', label: 'Rooms & Slots', icon: Calendar },
+        { id: 'affiliations', label: 'Affiliated Doctors', icon: Users, badge: affiliations.filter(a => a.status === 'Pending').length || null },
+        { id: 'appointments', label: 'Patient Consultations', icon: Clock },
+        { id: 'settings', label: 'Facility Settings', icon: Settings },
+      ]}
+      activeTab={activeTab}
+      onTabChange={changeTab}
+      onLogout={handleLogout}
+    >
 
-        {/* Sidebar */}
-        <div className="w-full md:w-64 shrink-0">
-          <div className="card sticky top-24 border-t-4 border-primary">
-            <div className="flex flex-col items-center mb-6 text-center">
-              <div className="w-20 h-20 bg-blue-50 text-primary rounded-full flex items-center justify-center text-3xl font-bold mb-4 shadow-sm">
-                <Building2 size={36} />
-              </div>
-              <h3 className="text-lg font-bold text-gray-900 leading-tight">
-                {organization.name}
-              </h3>
-              <span className="text-xs text-muted mt-1 uppercase tracking-wider font-semibold">
-                {organization.type}
-              </span>
-
-              {/* Status Badges */}
-              <div className="mt-4 flex flex-col gap-1 w-full items-center">
-                {organization.isBlocked ? (
-                  <span className="text-xs bg-red-100 text-red-700 px-3 py-1 rounded-full font-bold flex items-center gap-1">
-                    <AlertTriangle size={12} /> Suspended
-                  </span>
-                ) : organization.isVerifiedByAdmin ? (
-                  <span className="text-xs bg-green-100 text-green-700 px-3 py-1 rounded-full font-bold flex items-center gap-1">
-                    <ShieldCheck size={12} /> Verified Facility
-                  </span>
-                ) : (
-                  <span className="text-xs bg-amber-100 text-amber-800 px-3 py-1 rounded-full font-bold flex items-center gap-1">
-                    <Clock size={12} /> Pending Approval
-                  </span>
-                )}
-
-                <span className="text-xs bg-blue-50 text-blue-700 px-2.5 py-0.5 rounded-full font-medium flex items-center gap-1 mt-1">
-                  <CheckCircle size={11} /> Email Verified
-                </span>
-              </div>
-            </div>
-
-            <nav className="flex flex-col gap-2">
-              <button
-                onClick={() => setActiveTab('overview')}
-                className={`flex items-center gap-3 p-3 rounded-lg transition-colors text-left ${activeTab === 'overview' ? 'bg-blue-50 text-primary font-medium' : 'hover:bg-gray-50 text-muted'}`}
-              >
-                <Building2 size={18} /> Facility Overview
-              </button>
-              <button
-                onClick={() => setActiveTab('rooms')}
-                className={`flex items-center gap-3 p-3 rounded-lg transition-colors text-left ${activeTab === 'rooms' ? 'bg-blue-50 text-primary font-medium' : 'hover:bg-gray-50 text-muted'}`}
-              >
-                <Calendar size={18} /> Rooms & Slots
-              </button>
-              <button
-                onClick={() => setActiveTab('affiliations')}
-                className={`flex items-center gap-3 p-3 rounded-lg transition-colors text-left ${activeTab === 'affiliations' ? 'bg-blue-50 text-primary font-medium' : 'hover:bg-gray-50 text-muted'}`}
-              >
-                <Users size={18} /> Affiliated Doctors
-              </button>
-              <button
-                onClick={() => setActiveTab('appointments')}
-                className={`flex items-center gap-3 p-3 rounded-lg transition-colors text-left ${activeTab === 'appointments' ? 'bg-blue-50 text-primary font-medium' : 'hover:bg-gray-50 text-muted'}`}
-              >
-                <Clock size={18} /> Patient Consultations
-              </button>
-              <button
-                onClick={() => setActiveTab('settings')}
-                className={`flex items-center gap-3 p-3 rounded-lg transition-colors text-left ${activeTab === 'settings' ? 'bg-blue-50 text-primary font-medium' : 'hover:bg-gray-50 text-muted'}`}
-              >
-                <Settings size={18} /> Facility Settings
-              </button>
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-3 p-3 rounded-lg transition-colors hover:bg-gray-100 text-red-600 mt-4 border-t border-gray-100 pt-4"
-              >
-                <LogOut size={18} /> Sign Out
-              </button>
-            </nav>
-          </div>
-        </div>
-
-        {/* Main Panel */}
-        <div className="flex-1">
-          {error && (
-            <div className="bg-red-50 text-red-600 p-4 rounded-lg shadow-sm mb-6 flex items-center gap-2 border border-red-200">
-              <AlertTriangle size={20} /> {error}
-            </div>
-          )}
-          {success && (
-            <div className="bg-green-50 text-green-700 p-4 rounded-lg shadow-sm mb-6 flex items-center gap-2 border border-green-200">
-              <CheckCircle size={20} /> {success}
-            </div>
-          )}
+          <Alert tone="error">{error}</Alert>
+          <Alert tone="success">{success}</Alert>
 
           {/* Verification Notice Banner */}
           {!organization.isVerifiedByAdmin && !organization.isBlocked && (
-            <div className="bg-amber-50 border-l-4 border-amber-400 p-5 rounded-r-xl mb-6 shadow-sm">
-              <div className="flex items-start gap-3">
-                <Clock className="text-amber-600 shrink-0 mt-0.5" size={20} />
-                <div>
-                  <h4 className="font-bold text-amber-900 text-base">Verification In Progress</h4>
-                  <p className="text-amber-800 text-sm mt-1 leading-relaxed">
-                    Your facility is registered and email-verified. MedCare AI Administration is reviewing your clinical establishment credentials ({organization.registrationNumber}). Once approved, full consultation room allocations and doctor affiliations will become operational.
-                  </p>
-                </div>
-              </div>
-            </div>
+            <Alert tone="warning" title="Verification in progress">
+              Your facility is registered and email-verified. MedCare AI Administration is reviewing your clinical establishment credentials ({organization.registrationNumber}). Once approved, room allocations and doctor affiliations become operational.
+            </Alert>
           )}
 
           {activeTab === 'overview' && (
+            <>
+            <StatGrid>
+              <StatCard icon={Calendar} label="Rooms" value={rooms.length} hint={`${rooms.filter(r => r.isActive !== false).length} active`} onClick={() => changeTab('rooms')} />
+              <StatCard icon={Users} label="Affiliated doctors" value={affiliations.filter(a => a.status === 'Approved').length} tone="success" onClick={() => changeTab('affiliations')} />
+              <StatCard icon={Clock} label="Pending requests" value={affiliations.filter(a => a.status === 'Pending').length} tone="warning" onClick={() => changeTab('affiliations')} />
+              <StatCard icon={FileText} label="Consultations" value={orgAppointments.length} hint={`${orgAppointments.filter(a => ['booked','confirmed','scheduled','pending'].includes(String(a.status || '').toLowerCase())).length} upcoming`} onClick={() => changeTab('appointments')} />
+            </StatGrid>
             <div className="card animate-fade-in">
-              <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-100">
-                <div>
-                  <h2 className="text-2xl font-bold text-gray-900">Facility Details</h2>
-                  <p className="text-muted text-sm mt-1">Institutional record and operating parameters</p>
-                </div>
-                <button
-                  onClick={() => setEditing(!editing)}
-                  className="btn btn-outline flex items-center gap-2 text-sm"
-                >
-                  <Edit3 size={16} /> {editing ? 'Cancel' : 'Edit Profile'}
-                </button>
-              </div>
+              <PageHead
+                title="Facility Details"
+                subtitle="Institutional record and operating parameters"
+                actions={
+                  <button onClick={() => setEditing(!editing)} className="btn btn-outline btn-sm">
+                    <Edit3 size={14} /> {editing ? 'Cancel' : 'Edit Profile'}
+                  </button>
+                }
+              />
 
               {!editing ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -699,6 +653,7 @@ const OrganizationDashboard = () => {
                 </form>
               )}
             </div>
+            </>
           )}
 
           {activeTab === 'rooms' && (
@@ -1023,7 +978,7 @@ const OrganizationDashboard = () => {
 
               {/* Modal: Add New Room */}
               {newRoomModal.open && (
-                <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+                <div className="modal-overlay">
                   <div className="card max-w-md w-full p-6 bg-white shadow-xl rounded-2xl">
                     <div className="flex justify-between items-center pb-3 border-b border-gray-100 mb-4">
                       <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -1124,7 +1079,7 @@ const OrganizationDashboard = () => {
 
               {/* Modal: Add Availability Interval */}
               {newSlotModal.open && (
-                <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+                <div className="modal-overlay">
                   <div className="card max-w-md w-full p-6 bg-white shadow-xl rounded-2xl">
                     <div className="flex justify-between items-center pb-3 border-b border-gray-100 mb-4">
                       <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -1218,7 +1173,7 @@ const OrganizationDashboard = () => {
 
               {/* Modal: Cancel Room Booking */}
               {cancelRoomBookingModal.open && (
-                <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+                <div className="modal-overlay">
                   <div className="card max-w-md w-full p-6 bg-white shadow-xl rounded-2xl">
                     <div className="flex justify-between items-center pb-3 border-b border-gray-100 mb-4">
                       <h3 className="text-lg font-bold text-red-600 flex items-center gap-2">
@@ -1520,7 +1475,7 @@ const OrganizationDashboard = () => {
 
               {/* Doctor Full Profile Inspection Modal */}
               {selectedDoctor && (
-                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+                <div className="modal-overlay">
                   <div className="bg-white rounded-2xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto animate-fade-in shadow-xl">
                     <div className="flex justify-between items-start pb-4 border-b border-gray-100 mb-4">
                       <div>
@@ -1579,7 +1534,7 @@ const OrganizationDashboard = () => {
 
               {/* Reject Affiliation Modal */}
               {rejectModal.open && (
-                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+                <div className="modal-overlay">
                   <div className="bg-white rounded-2xl max-w-md w-full p-6 animate-fade-in shadow-xl">
                     <h3 className="text-lg font-bold text-gray-900 mb-2">Reject Affiliation Request</h3>
                     <p className="text-xs text-muted mb-4">
@@ -1613,7 +1568,7 @@ const OrganizationDashboard = () => {
 
               {/* Revoke Affiliation Modal */}
               {revokeModal.open && (
-                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+                <div className="modal-overlay">
                   <div className="bg-white rounded-2xl max-w-md w-full p-6 animate-fade-in shadow-xl">
                     <h3 className="text-lg font-bold text-gray-900 mb-2">Revoke Doctor Affiliation</h3>
                     <p className="text-xs text-muted mb-4">
@@ -1771,9 +1726,7 @@ const OrganizationDashboard = () => {
               </div>
             </div>
           )}
-        </div>
-      </div>
-    </div>
+    </DashboardShell>
   );
 };
 
