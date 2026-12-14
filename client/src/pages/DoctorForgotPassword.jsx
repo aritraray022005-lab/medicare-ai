@@ -2,7 +2,8 @@ import Logo from '../components/Logo';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { KeyRound, Mail, ShieldCheck, Stethoscope } from 'lucide-react';
+import { KeyRound, Mail, ShieldCheck } from 'lucide-react';
+import { AuthShell, Alert, PasswordField } from '../components/ui';
 
 const DoctorForgotPassword = () => {
   const navigate = useNavigate();
@@ -80,103 +81,64 @@ const DoctorForgotPassword = () => {
   };
 
   return (
-    <div className="auth-layout animate-fade-in">
-      <div className="auth-card">
-        <div className="flex justify-center mb-4"><Logo size={64} /></div>
-        <div className="flex flex-col items-center mb-8">
-          {step === 1 && <Mail size={48} className="text-primary mb-4" />}
-          {step === 2 && <ShieldCheck size={48} className="text-primary mb-4" />}
-          {step === 3 && <KeyRound size={48} className="text-primary mb-4" />}
-          <h2 style={{ fontSize: '1.75rem', fontWeight: '700' }}>
-            {step === 1 ? 'Doctor Forgot Password' : step === 2 ? 'Verify OTP' : 'Reset Password'}
-          </h2>
-          <p className="text-muted text-center mt-2">
-            {step === 1 ? 'Enter your email to receive an OTP' : 
-             step === 2 ? 'Enter the OTP sent to your email' : 
-             'Create a new strong password'}
-          </p>
-        </div>
+    <AuthShell
+      logo={<Logo size={64} />}
+      badge={step === 1 ? Mail : step === 2 ? ShieldCheck : KeyRound}
+      badgeText="Doctor Portal"
+      title={step === 1 ? 'Forgot your password?' : step === 2 ? 'Enter your code' : 'Set a new password'}
+      subtitle={
+        step === 1 ? 'Enter your account email and we will send you a 6-digit code.' :
+        step === 2 ? `We sent a code to ${email}. Enter it below to continue.` :
+        'Choose a new password you have not used before.'
+      }
+      footer={<Link to="/doctor/login">Back to doctor sign in</Link>}
+    >
+      <Alert tone="error">{error}</Alert>
+      <Alert tone="success">{success}</Alert>
 
-        {error && (
-          <div className="bg-red-50 text-red-600 p-3 rounded mb-4 text-center text-sm" style={{ backgroundColor: '#FEF2F2', color: '#DC2626' }}>
-            {error}
+      {step === 1 && (
+        <form onSubmit={handleSendOtp} className="flex flex-col">
+          <div className="input-group">
+            <label className="input-label" htmlFor="email">Email address</label>
+            <div className="input-wrap">
+              <span className="input-icon" aria-hidden="true"><Mail size={18} /></span>
+              <input type="email" id="email" className="input-field input-with-icon" placeholder="you@example.com"
+                value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+            </div>
           </div>
-        )}
-        
-        {success && (
-          <div className="bg-green-50 text-green-600 p-3 rounded mb-4 text-center text-sm" style={{ backgroundColor: '#ECFDF5', color: '#059669' }}>
-            {success}
+          <button type="submit" className="btn btn-primary btn-lg w-full" disabled={loading}>
+            {loading ? 'Sending code…' : 'Send code'}
+          </button>
+        </form>
+      )}
+
+      {step === 2 && (
+        <form onSubmit={handleVerifyOtp} className="flex flex-col">
+          <div className="input-group">
+            <label className="input-label" htmlFor="otp">6-digit code</label>
+            <input type="text" id="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+              className="input-field otp-field" placeholder="000000"
+              value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} required />
           </div>
-        )}
+          <button type="submit" className="btn btn-primary btn-lg w-full" disabled={loading}>
+            {loading ? 'Verifying…' : 'Verify code'}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm mt-3 self-center" onClick={() => { setStep(1); setOtp(''); setError(''); setSuccess(''); }}>
+            Use a different email
+          </button>
+        </form>
+      )}
 
-        {step === 1 && (
-          <form onSubmit={handleSendOtp} className="flex flex-col">
-            <div className="input-group mb-6">
-              <label className="input-label" htmlFor="email">Email Address</label>
-              <input 
-                type="email" 
-                id="email" 
-                className="input-field" 
-                placeholder="Enter your doctor email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required 
-              />
-            </div>
-            <button type="submit" className="btn btn-primary w-full" disabled={loading} style={{ padding: '0.75rem', fontSize: '1rem' }}>
-              {loading ? 'Sending...' : 'Send OTP'}
-            </button>
-          </form>
-        )}
-
-        {step === 2 && (
-          <form onSubmit={handleVerifyOtp} className="flex flex-col">
-            <div className="input-group mb-6">
-              <label className="input-label" htmlFor="otp">Enter OTP</label>
-              <input 
-                type="text" 
-                id="otp" 
-                className="input-field" 
-                placeholder="Enter 6-digit OTP"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                required 
-              />
-            </div>
-            <button type="submit" className="btn btn-primary w-full" disabled={loading} style={{ padding: '0.75rem', fontSize: '1rem' }}>
-              {loading ? 'Verifying...' : 'Verify OTP'}
-            </button>
-          </form>
-        )}
-
-        {step === 3 && (
-          <form onSubmit={handleChangePassword} className="flex flex-col">
-            <div className="input-group mb-6">
-              <label className="input-label" htmlFor="newPassword">New Password</label>
-              <input 
-                type="password" 
-                id="newPassword" 
-                className="input-field" 
-                placeholder="Enter new password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required 
-                minLength="8"
-              />
-            </div>
-            <button type="submit" className="btn btn-primary w-full" disabled={loading} style={{ padding: '0.75rem', fontSize: '1rem' }}>
-              {loading ? 'Resetting...' : 'Reset Password'}
-            </button>
-          </form>
-        )}
-
-        <div className="flex justify-center mt-6">
-          <Link to="/doctor/login" className="text-primary text-sm font-medium hover:underline flex items-center gap-1">
-            Back to Doctor Login
-          </Link>
-        </div>
-      </div>
-    </div>
+      {step === 3 && (
+        <form onSubmit={handleChangePassword} className="flex flex-col">
+          <PasswordField id="newPassword" name="newPassword" label="New password" placeholder="At least 8 characters"
+            value={newPassword} onChange={(e) => setNewPassword(e.target.value)} meter />
+          <button type="submit" className="btn btn-primary btn-lg w-full" disabled={loading}>
+            {loading ? 'Resetting…' : 'Reset password'}
+          </button>
+        </form>
+      )}
+    </AuthShell>
   );
 };
 

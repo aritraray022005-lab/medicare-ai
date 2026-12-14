@@ -1,5 +1,6 @@
 import React from 'react';
 import { LogOut } from 'lucide-react';
+import { useRole, themeClass } from './roleTheme';
 
 /**
  * Shared layout for every role's dashboard (patient, doctor, organization, admin).
@@ -19,10 +20,12 @@ const DashboardShell = ({
   onTabChange,
   actions = [],
   onLogout,
-  logoutLabel = 'Sign Out',
+  logoutLabel = 'Sign out',
   children,
-}) => (
-  <div className="container dash-page animate-fade-in">
+}) => {
+  const role = useRole();
+  return (
+  <div className={`container dash-page ${themeClass(role)} animate-fade-in`}>
     <div className="dash-layout">
       <aside className="dash-side">
         <div className="card dash-identity">
@@ -73,6 +76,7 @@ const DashboardShell = ({
       <main className="dash-main">{children}</main>
     </div>
   </div>
-);
+  );
+};
 
 export default DashboardShell;

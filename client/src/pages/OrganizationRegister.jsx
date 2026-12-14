@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Building2 } from 'lucide-react';
 import Logo from '../components/Logo';
-import { AuthShell, Alert } from '../components/ui';
+import { AuthShell, Alert, PasswordField } from '../components/ui';
 
 const OrganizationRegister = () => {
   const navigate = useNavigate();
@@ -91,7 +91,7 @@ const OrganizationRegister = () => {
       badge={Building2}
       badgeText="Healthcare Facilities Registration"
       title="Register Facility"
-      subtitle="Register your hospital, clinic, or medical centre on MedCare AI"
+      subtitle="Register your hospital, clinic, or medical centre on MEDICARE AI"
       footer={
         <>
           Already registered?{' '}
@@ -101,7 +101,7 @@ const OrganizationRegister = () => {
     >
         <Alert tone="error">{error}</Alert>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="flex flex-col">
           <div className="form-grid cols-2">
             <div className="input-group">
               <label className="input-label" htmlFor="name">Facility Name *</label>
@@ -247,33 +247,9 @@ const OrganizationRegister = () => {
             <h4 className="form-section-title">Account Security</h4>
 
             <div className="form-grid cols-2">
-              <div className="input-group">
-                <label className="input-label" htmlFor="password">Password *</label>
-                <input
-                  type="password"
-                  id="password"
-                  name="password"
-                  className="input-field"
-                  placeholder="Min. 8 characters"
-                  value={formData.password}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
+              <PasswordField label="Password *" placeholder="Min. 8 characters" value={formData.password} onChange={handleChange} meter />
 
-              <div className="input-group">
-                <label className="input-label" htmlFor="confirmPassword">Confirm Password *</label>
-                <input
-                  type="password"
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  className="input-field"
-                  placeholder="Re-enter password"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
+              <PasswordField id="confirmPassword" name="confirmPassword" label="Confirm password *" placeholder="Re-enter password" autoComplete="new-password" value={formData.confirmPassword} onChange={handleChange} />
             </div>
           </div>
 

@@ -17,13 +17,13 @@ const LoginForm = ({
   portalLabel,
   title,
   subtitle,
-  emailLabel = 'Email Address',
+  emailLabel = 'Email address',
   emailPlaceholder = 'you@example.com',
-  submitLabel = 'Sign In',
+  submitLabel = 'Sign in',
   forgotTo,
   registerTo,
   registerPrompt = "Don't have an account?",
-  registerLabel = 'Register here',
+  registerLabel = 'Create an account',
   verifyEmailPath, // organizations: link shown when the email is not verified yet
 }) => {
   const navigate = useNavigate();
@@ -80,7 +80,7 @@ const LoginForm = ({
         {unverifiedEmail && (
           <div style={{ marginTop: '0.5rem' }}>
             <Link to={`${verifyEmailPath}?email=${encodeURIComponent(unverifiedEmail)}`} style={{ fontWeight: 700, textDecoration: 'underline' }}>
-              Verify your email address now &rarr;
+              Verify your email now
             </Link>
           </div>
         )}
@@ -115,8 +115,8 @@ const LoginForm = ({
         </div>
 
         {forgotTo && (
-          <div className="flex justify-end mb-4" style={{ marginTop: '-0.25rem' }}>
-            <Link to={forgotTo} className="text-primary text-sm font-medium hover:underline">Forgot password?</Link>
+          <div className="flex justify-end mb-5" style={{ marginTop: '-0.35rem' }}>
+            <Link to={forgotTo} className="auth-link">Forgot password?</Link>
           </div>
         )}
 

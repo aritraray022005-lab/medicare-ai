@@ -1,5 +1,5 @@
 import Logo from '../components/Logo';
-import { AuthShell, Alert } from '../components/ui';
+import { AuthShell, Alert, PasswordField } from '../components/ui';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -96,11 +96,11 @@ const DoctorRegister = () => {
       wide logo={<Logo size={64} />}
       badge={Stethoscope}
       badgeText="Doctor Portal"
-      title="Doctor Registration"
-      subtitle="Join MEDICARE AI as a healthcare professional"
+      title="Join as a doctor"
+      subtitle="Create your profile. Our team verifies your registration before you go live."
       footer={
         <>
-          Already have an account? <Link to="/doctor/login">Sign in here</Link>
+          Already have an account? <Link to="/doctor/login">Sign in</Link>
         </>
       }
     >
@@ -240,9 +240,7 @@ const DoctorRegister = () => {
             </select>
           </div>
 
-          <div className="input-group">
-            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2">Medical Verification</h3>
-          </div>
+          <h3 className="form-heading">Medical verification</h3>
 
           <div className="input-group">
             <label className="input-label" htmlFor="nmrNumber">NMR Number</label>
@@ -259,7 +257,7 @@ const DoctorRegister = () => {
           </div>
 
           <div className="input-group">
-            <label className="input-label" htmlFor="certificate">Medical Registration Certificate (PDF, Max 2MB)</label>
+            <label className="input-label" htmlFor="certificate">Medical registration certificate</label>
             <input
               type="file"
               id="certificate"
@@ -269,11 +267,10 @@ const DoctorRegister = () => {
               onChange={handleFileChange}
               required
             />
+            <span className="input-hint">PDF only, up to 2 MB.</span>
           </div>
 
-          <div className="input-group mt-4">
-            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2">Clinic Location</h3>
-          </div>
+          <h3 className="form-heading">Clinic location</h3>
 
           <div className="form-grid cols-2">
             <div className="input-group">
@@ -332,23 +329,10 @@ const DoctorRegister = () => {
             </div>
           </div>
 
-          <div className="input-group mb-6">
-            <label className="input-label" htmlFor="password">Password</label>
-            <input
-              type="password"
-              id="password"
-              name="password"
-              className="input-field"
-              placeholder="Create a strong password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              minLength="8"
-            />
-          </div>
+          <PasswordField value={formData.password} onChange={handleChange} meter />
 
           <button type="submit" className="btn btn-primary btn-lg w-full" disabled={loading} >
-            {loading ? 'Creating Account...' : 'Register as Doctor'}
+            {loading ? 'Creating account…' : 'Register as doctor'}
           </button>
         </form>
     </AuthShell>

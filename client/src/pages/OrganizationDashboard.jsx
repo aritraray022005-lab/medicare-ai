@@ -1612,7 +1612,7 @@ const OrganizationDashboard = () => {
                 </div>
                 <div className="flex items-center gap-3">
                   <select
-                    className="input-field py-1.5 text-xs w-36"
+                    className="input-field py-1.5 text-xs w-44"
                     value={appointmentFilter}
                     onChange={(e) => setAppointmentFilter(e.target.value)}
                   >
