@@ -604,7 +604,7 @@ const handleSubmitRoomRequest = async (e) => {
                 <div className="flex items-center gap-2">
                   <Filter size={18} className="text-gray-400" />
                   <select 
-                    className="input-field py-2 text-sm w-40"
+                    className="input-field py-2 text-sm w-48"
                     value={appointmentFilter}
                     onChange={(e) => {
                       setAppointmentFilter(e.target.value);

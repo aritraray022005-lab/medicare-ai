@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, LogOut } from 'lucide-react';
 import Logo from './Logo';
+import { useRole, themeClass } from './roleTheme';
 
 const Navbar = ({ links = [], actionButton = null, homePath = '/', onLogout = null, logoutTo = '/' }) => {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const role = useRole();
 
   useEffect(() => setOpen(false), [pathname]);
 
@@ -40,7 +42,7 @@ const Navbar = ({ links = [], actionButton = null, homePath = '/', onLogout = nu
   );
 
   return (
-    <nav className="navbar">
+    <nav className={`navbar ${themeClass(role)}`}>
       <div className="container nav-container">
         <Link to={homePath} className="logo" aria-label="MEDICARE AI home">
           <Logo size={44} />

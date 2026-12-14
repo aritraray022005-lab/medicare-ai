@@ -1,5 +1,5 @@
 import Logo from '../components/Logo';
-import { AuthShell, Alert } from '../components/ui';
+import { AuthShell, Alert, PasswordField } from '../components/ui';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -47,11 +47,11 @@ const Register = () => {
       logo={<Logo size={64} />}
       badge={UserPlus}
       badgeText="Patient Portal"
-      title="Create Account"
-      subtitle="Join MEDICARE AI as a patient"
+      title="Create your account"
+      subtitle="Book doctors and get AI health guidance in minutes."
       footer={
         <>
-          Already have an account? <Link to="/login">Sign in here</Link>
+          Already have an account? <Link to="/login">Sign in</Link>
         </>
       }
     >
@@ -87,23 +87,10 @@ const Register = () => {
             />
           </div>
 
-          <div className="input-group mb-6">
-            <label className="input-label" htmlFor="password">Password</label>
-            <input
-              type="password"
-              id="password"
-              name="password"
-              className="input-field"
-              placeholder="Create a strong password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              minLength="8"
-            />
-          </div>
+          <PasswordField value={formData.password} onChange={handleChange} meter />
 
           <button type="submit" className="btn btn-primary btn-lg w-full" disabled={loading} >
-            {loading ? 'Creating Account...' : 'Register'}
+            {loading ? 'Creating account…' : 'Create account'}
           </button>
         </form>
     </AuthShell>

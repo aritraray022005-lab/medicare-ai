@@ -341,14 +341,14 @@ const AdminDashboard = () => {
 
           {activeTab === 'doctors' && (
             <div className="card min-h-[500px] animate-fade-in flex flex-col">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 pb-4 border-b border-gray-100 gap-4">
+              <div className="flex flex-col justify-between items-start mb-6 pb-4 border-b border-gray-100 gap-4">
                 <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
                   Manage Doctors
                   <span className="text-sm font-normal text-muted bg-gray-100 px-3 py-1 rounded-full hidden md:inline-block">Email-Verified Only</span>
                 </h2>
-                <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 w-full">
                   <select 
-                    className="input-field py-2 text-sm bg-white"
+                    className="input-field py-2 text-sm bg-white sm:w-48"
                     value={doctorVerificationFilter}
                     onChange={(e) => { setDoctorVerificationFilter(e.target.value); setDoctorPage(1); }}
                   >
@@ -357,7 +357,7 @@ const AdminDashboard = () => {
                     <option value="unverified">Unverified</option>
                   </select>
                   <select 
-                    className="input-field py-2 text-sm bg-white"
+                    className="input-field py-2 text-sm bg-white sm:w-48"
                     value={doctorBlockFilter}
                     onChange={(e) => { setDoctorBlockFilter(e.target.value); setDoctorPage(1); }}
                   >
@@ -475,11 +475,11 @@ const AdminDashboard = () => {
 
           {activeTab === 'patients' && (
             <div className="card min-h-[500px] animate-fade-in flex flex-col">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 pb-4 border-b border-gray-100 gap-4">
+              <div className="flex flex-col justify-between items-start mb-6 pb-4 border-b border-gray-100 gap-4">
                 <h2 className="text-2xl font-bold text-gray-800">Manage Patients</h2>
-                <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 w-full">
                   <select 
-                    className="input-field py-2 text-sm bg-white"
+                    className="input-field py-2 text-sm bg-white sm:w-48"
                     value={patientBlockFilter}
                     onChange={(e) => { setPatientBlockFilter(e.target.value); setPatientPage(1); }}
                   >
@@ -563,14 +563,14 @@ const AdminDashboard = () => {
 
           {activeTab === 'organizations' && (
             <div className="card min-h-[500px] animate-fade-in flex flex-col">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 pb-4 border-b border-gray-100 gap-4">
+              <div className="flex flex-col justify-between items-start mb-6 pb-4 border-b border-gray-100 gap-4">
                 <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
                   <Building2 className="text-red-600" size={24} />
                   Manage Healthcare Organizations
                 </h2>
                 <div className="flex flex-wrap gap-2 w-full sm:w-auto">
                   <select
-                    className="input-field py-2 text-sm bg-white"
+                    className="input-field py-2 text-sm bg-white sm:w-48"
                     value={orgTypeFilter}
                     onChange={(e) => { setOrgTypeFilter(e.target.value); setOrgPage(1); }}
                   >
@@ -581,7 +581,7 @@ const AdminDashboard = () => {
                   </select>
 
                   <select
-                    className="input-field py-2 text-sm bg-white"
+                    className="input-field py-2 text-sm bg-white sm:w-48"
                     value={orgVerificationFilter}
                     onChange={(e) => { setOrgVerificationFilter(e.target.value); setOrgPage(1); }}
                   >
@@ -591,7 +591,7 @@ const AdminDashboard = () => {
                   </select>
 
                   <select
-                    className="input-field py-2 text-sm bg-white"
+                    className="input-field py-2 text-sm bg-white sm:w-48"
                     value={orgBlockFilter}
                     onChange={(e) => { setOrgBlockFilter(e.target.value); setOrgPage(1); }}
                   >
@@ -761,7 +761,7 @@ const AdminDashboard = () => {
 
           {activeTab === 'affiliations' && (
             <div className="card min-h-[500px] animate-fade-in flex flex-col">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 pb-4 border-b border-gray-100 gap-4">
+              <div className="flex flex-col justify-between items-start mb-6 pb-4 border-b border-gray-100 gap-4">
                 <div>
                   <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
                     Doctor-Organization Affiliations
@@ -773,9 +773,9 @@ const AdminDashboard = () => {
                     Review and resolve affiliation states. Approved doctors can utilize facility room allocations without requiring independent doctor admin verification.
                   </p>
                 </div>
-                <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 w-full">
                   <select
-                    className="input-field py-2 text-sm bg-white"
+                    className="input-field py-2 text-sm bg-white sm:w-48"
                     value={affStatusFilter}
                     onChange={(e) => { setAffStatusFilter(e.target.value); setAffPage(1); }}
                   >
