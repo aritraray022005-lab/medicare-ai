@@ -170,11 +170,17 @@ const sendMailAdminResetPass = async (req,res) =>{
         
         await admin.save();
 
-        await OTPutil.sendResetPassMail(newOTP, email);
+        try {
+            await OTPutil.sendResetPassMail(newOTP, email, { expiresInMinutes: 5 });
+        } catch (mailErr) {
+            console.error(`[ResetPassword] OTP email NOT delivered to ${email}: ${mailErr.code || ""} ${mailErr.message}`);
+            return res.status(503).json({ status: "failed", emailSent: false, msg: OTPutil.EMAIL_DELIVERY_FAILED_MSG });
+        }
 
 
         res.status(200).json({
             status: "success",
+            msg: "OTP has been sent to your email.",
             mdg: "OTP has been send to your Email."
         })
 

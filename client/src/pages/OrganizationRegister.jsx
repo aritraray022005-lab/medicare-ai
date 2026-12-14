@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Building2, AlertCircle, CheckCircle } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import Logo from '../components/Logo';
+import { AuthShell, Alert } from '../components/ui';
 
 const OrganizationRegister = () => {
   const navigate = useNavigate();
@@ -69,7 +70,8 @@ const OrganizationRegister = () => {
       });
 
       if (response.data.status === 'success') {
-        navigate(`/organization/verify-email?email=${encodeURIComponent(formData.email)}&registered=true`);
+        const sent = response.data.emailSent === false ? 'false' : 'true';
+        navigate(`/organization/verify-email?email=${encodeURIComponent(formData.email)}&registered=true&emailSent=${sent}`);
       }
     } catch (err) {
       if (err.response?.data?.errors && err.response.data.errors.length > 0) {
@@ -83,28 +85,24 @@ const OrganizationRegister = () => {
   };
 
   return (
-    <div className="auth-layout animate-fade-in py-12">
-      <div className="auth-card max-w-xl w-full">
-        <div className="flex flex-col items-center mb-6">
-          <div className="mb-3"><Logo size={72} /></div>
-          <div className="flex items-center gap-2 mb-1 text-primary font-medium text-sm">
-            <Building2 size={18} /> Healthcare Facilities Registration
-          </div>
-          <h2 style={{ fontSize: '1.75rem', fontWeight: '700' }}>Register Facility</h2>
-          <p className="text-muted text-center mt-1">
-            Register your hospital, clinic, or medical centre on MedCare AI
-          </p>
-        </div>
-
-        {error && (
-          <div className="bg-red-50 text-red-600 p-3 rounded mb-4 text-sm border border-red-200 flex items-center gap-2">
-            <AlertCircle size={16} className="shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+    <AuthShell
+      wide
+      logo={<Logo size={64} />}
+      badge={Building2}
+      badgeText="Healthcare Facilities Registration"
+      title="Register Facility"
+      subtitle="Register your hospital, clinic, or medical centre on MedCare AI"
+      footer={
+        <>
+          Already registered?{' '}
+          <Link to="/organization/login">Sign in to Organization Portal</Link>
+        </>
+      }
+    >
+        <Alert tone="error">{error}</Alert>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="form-grid cols-2">
             <div className="input-group">
               <label className="input-label" htmlFor="name">Facility Name *</label>
               <input
@@ -136,7 +134,7 @@ const OrganizationRegister = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="form-grid cols-2">
             <div className="input-group">
               <label className="input-label" htmlFor="email">Official Email *</label>
               <input
@@ -185,8 +183,8 @@ const OrganizationRegister = () => {
             </span>
           </div>
 
-          <div className="border-t border-gray-100 pt-3">
-            <h4 className="text-sm font-semibold text-gray-700 mb-2">Location & Address</h4>
+          <div className="form-section">
+            <h4 className="form-section-title">Location & Address</h4>
 
             <div className="input-group mb-3">
               <label className="input-label" htmlFor="street">Street Address</label>
@@ -201,7 +199,7 @@ const OrganizationRegister = () => {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="form-grid cols-3">
               <div className="input-group">
                 <label className="input-label" htmlFor="city">City *</label>
                 <input
@@ -245,10 +243,10 @@ const OrganizationRegister = () => {
             </div>
           </div>
 
-          <div className="border-t border-gray-100 pt-3">
-            <h4 className="text-sm font-semibold text-gray-700 mb-2">Account Security</h4>
+          <div className="form-section">
+            <h4 className="form-section-title">Account Security</h4>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="form-grid cols-2">
               <div className="input-group">
                 <label className="input-label" htmlFor="password">Password *</label>
                 <input
@@ -281,22 +279,13 @@ const OrganizationRegister = () => {
 
           <button
             type="submit"
-            className="btn btn-primary w-full mt-4"
+            className="btn btn-primary btn-lg w-full mt-4"
             disabled={loading}
-            style={{ padding: '0.75rem', fontSize: '1rem' }}
           >
             {loading ? 'Creating Organization Account...' : 'Register Organization'}
           </button>
         </form>
-
-        <p className="text-center text-muted mt-6 text-sm">
-          Already registered?{' '}
-          <Link to="/organization/login" className="text-primary font-medium hover:underline">
-            Sign in to Organization Portal
-          </Link>
-        </p>
-      </div>
-    </div>
+    </AuthShell>
   );
 };
 

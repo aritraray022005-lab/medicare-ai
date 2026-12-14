@@ -1,4 +1,5 @@
 import Logo from '../components/Logo';
+import { AuthShell, Alert } from '../components/ui';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -91,25 +92,20 @@ const DoctorRegister = () => {
   };
 
   return (
-    <div className="auth-layout animate-fade-in">
-      <div className="auth-card">
-        <div className="flex flex-col items-center mb-8">
-          <div className="mb-3"><Logo size={72} /></div>
-          <h2 style={{ fontSize: '1.75rem', fontWeight: '700' }}>Doctor Registration</h2>
-          <p className="text-muted text-center mt-2">Join MEDICARE AI as a healthcare professional</p>
-        </div>
-
-        {error && (
-          <div className="bg-red-50 text-red-600 p-3 rounded mb-4 text-center text-sm" style={{ backgroundColor: '#FEF2F2', color: '#DC2626' }}>
-            {error}
-          </div>
-        )}
-
-        {success && (
-          <div className="bg-green-50 text-green-600 p-3 rounded mb-4 text-center text-sm" style={{ backgroundColor: '#ECFDF5', color: '#059669' }}>
-            {success}
-          </div>
-        )}
+    <AuthShell
+      wide logo={<Logo size={64} />}
+      badge={Stethoscope}
+      badgeText="Doctor Portal"
+      title="Doctor Registration"
+      subtitle="Join MEDICARE AI as a healthcare professional"
+      footer={
+        <>
+          Already have an account? <Link to="/doctor/login">Sign in here</Link>
+        </>
+      }
+    >
+        <Alert tone="error">{error}</Alert>
+        <Alert tone="success">{success}</Alert>
 
         <form onSubmit={handleSubmit} className="flex flex-col">
           <div className="input-group">
@@ -188,7 +184,7 @@ const DoctorRegister = () => {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="form-grid cols-2">
             <div className="input-group">
               <label className="input-label" htmlFor="experience">Experience (Years)</label>
               <input
@@ -279,7 +275,7 @@ const DoctorRegister = () => {
             <h3 className="font-bold text-gray-800 mb-3 border-b pb-2">Clinic Location</h3>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="form-grid cols-2">
             <div className="input-group">
               <label className="input-label" htmlFor="locationState">State</label>
               <select
@@ -351,16 +347,11 @@ const DoctorRegister = () => {
             />
           </div>
 
-          <button type="submit" className="btn btn-primary w-full" disabled={loading} style={{ padding: '0.75rem', fontSize: '1rem' }}>
+          <button type="submit" className="btn btn-primary btn-lg w-full" disabled={loading} >
             {loading ? 'Creating Account...' : 'Register as Doctor'}
           </button>
         </form>
-
-        <p className="text-center text-muted mt-6 text-sm">
-          Already have an account? <Link to="/doctor/login" className="text-primary font-medium hover:underline">Sign in here</Link>
-        </p>
-      </div>
-    </div>
+    </AuthShell>
   );
 };
 

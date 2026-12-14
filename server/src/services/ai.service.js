@@ -3,8 +3,14 @@ const { GoogleGenAI } = require("@google/genai");
 // Initialize GoogleGenAI with the API key from environment variables
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
+const assertApiKey = () => {
+    if (!process.env.GEMINI_API_KEY) {
+        throw new Error("GEMINI_API_KEY is not configured on the server.");
+    }
+};
+
 // We'll use gemini-2.5-flash as the default fast and capable model
-const MODEL_NAME = "gemini-flash-lite-latest";
+const MODEL_NAME = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
 const systemInstruction = `You are MedCare AI, a helpful and responsible health guidance assistant for a healthcare platform.
 
 Your capabilities & how to respond:
@@ -26,6 +32,7 @@ Emergency Safety Protocol:
 
 const generateBasicChatResponse = async (message, history = []) => {
     try {
+        assertApiKey();
         // Build the conversation contents array
         const contents = history.map(msg => ({
             role: msg.role === 'user' ? 'user' : 'model',
@@ -50,12 +57,13 @@ const generateBasicChatResponse = async (message, history = []) => {
         return response.text;
     } catch (error) {
         console.error("AI Service Error:", error);
-        throw new Error("Failed to generate AI response.");
+        throw new Error(error.message || "Failed to generate AI response.");
     }
 };
 
 const checkSymptoms = async (symptoms, age, duration) => {
     try {
+        assertApiKey();
         const prompt = `
 You are MedCare AI's Symptom Triage assistant.
 Analyze the following symptoms and provide structured JSON output.
@@ -97,10 +105,11 @@ The JSON must strictly follow this structure:
             }
         });
 
-        return JSON.parse(response.text);
+        const raw = (response.text || "").replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+        return JSON.parse(raw);
     } catch (error) {
         console.error("AI Symptom Checker Error:", error);
-        throw new Error("Failed to generate AI response.");
+        throw new Error(error.message || "Failed to generate AI response.");
     }
 };
 
