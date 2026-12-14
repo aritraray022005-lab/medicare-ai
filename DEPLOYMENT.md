@@ -46,7 +46,9 @@ password and `JWT_TOKEN_SECRET`. Never commit `.env` (it is already in `.gitigno
    | `JWT_TOKEN_SECRET` | long random string |
    | `GEMINI_API_KEY` | key from https://aistudio.google.com/apikey |
    | `CORS_ORIGINS` | `https://medicare-ai-gules.vercel.app` |
-   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GMAIL_USER` | for emails |
+   | `BREVO_API_KEY` | Brevo API key (`xkeysib-...`) for emails |
+   | `EMAIL_FROM` | sender address verified in Brevo |
+   | `EMAIL_FROM_NAME` (optional) | `MEDCARE AI` |
    | `GEMINI_MODEL` (optional) | e.g. `gemini-2.5-flash` if the default model is unavailable for your key |
 
 5. Deploy, then open `https://<service>.onrender.com/api/health` → must return

@@ -381,7 +381,7 @@ async function queueNotification({ recipientEmail, type, payload = {} }, session
 }
 
 /**
- * Dispatches an email using the underlying email client (Gmail API or injected sender).
+ * Dispatches an email using the underlying email client (Brevo API or injected sender).
  *
  * @param {Object} notification
  * @param {Object} [options]
@@ -396,7 +396,7 @@ async function dispatchNotification(notification, options = {}) {
         return await options.senderOverride({ to: recipientEmail, subject, text, html });
     }
 
-    // Use default otpUtil.sendEmail (Google Gmail API)
+    // Use default otpUtil.sendEmail (Brevo API)
     const otpUtil = require("../util/otp.util");
     return await otpUtil.sendEmail(recipientEmail, subject, text, html);
 }
