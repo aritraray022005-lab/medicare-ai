@@ -20,14 +20,12 @@ const line = (s = "") => console.log(s);
     line("==============================");
 
     const status = getMailStatus();
-    line(`Mode            : ${status.mode}`);
     line(`From            : ${status.from}`);
-    line(`Gmail API       : ${status.gmail_api.configured ? "configured" : `NOT configured (missing: ${status.gmail_api.missing.join(", ")})`}`);
-    line(`SMTP            : ${status.smtp.configured ? "configured" : "not configured (optional fallback)"}`);
+    line(`Brevo API       : ${status.brevo.configured ? "configured" : `NOT configured (missing: ${status.brevo.missing.join(", ")})`}`);
     line();
 
     if (status.active.length === 0) {
-        line("FAIL: no usable email provider. Fill in the Gmail variables in server/.env (see .env.example).");
+        line("FAIL: no usable email provider. Fill in the Brevo variables in server/.env (see .env.example).");
         process.exit(1);
     }
 
@@ -35,7 +33,7 @@ const line = (s = "") => console.log(s);
     const report = await verifyMailTransport();
     report.results.forEach((r) => {
         if (r.ok) {
-            line(`  OK    ${r.provider}${r.scopes?.length ? `  (scopes: ${r.scopes.join(", ")})` : ""}`);
+            line(`  OK    ${r.provider}`);
         } else {
             line(`  FAIL  ${r.provider}: ${r.error}`);
             if (r.hint) line(`        -> ${r.hint}`);

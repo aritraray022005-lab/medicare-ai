@@ -338,7 +338,7 @@ class OutboxWorker {
      * 2. Waits for any active in-flight tick to settle, up to timeoutMs.
      * 3. Idempotent: safe to call multiple times concurrently.
      *
-     * Note: In-flight external email dispatches (e.g. Gmail API / SMTP) cannot be cancelled
+     * Note: In-flight external email dispatches (e.g. Brevo API) cannot be cancelled
      * mid-flight by Node.js once sent to the network. Lease-fencing ensures that if the process terminates
      * or loses its lease, at-least-once delivery semantics remain intact.
      *

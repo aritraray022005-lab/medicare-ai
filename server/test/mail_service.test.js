@@ -1,7 +1,5 @@
 // NOTE: intentionally does NOT load the real .env - this suite must never send real email.
 const assert = require("assert");
-const net = require("net");
-const { google } = require("googleapis");
 
 console.log("=== Running Mail Service & OTP Email Tests ===");
 
@@ -23,11 +21,7 @@ async function runTest(name, fn) {
 // Test helpers
 // ---------------------------------------------------------------------------
 
-const MAIL_ENV_KEYS = [
-    "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN", "GMAIL_USER", "GMAIL_APP_PASSWORD",
-    "SMTP_HOST", "SMTP_PORT", "SMTP_SECURE", "SMTP_USER", "SMTP_PASS",
-    "EMAIL_PROVIDER", "EMAIL_FROM", "EMAIL_FROM_NAME"
-];
+const MAIL_ENV_KEYS = ["BREVO_API_KEY", "EMAIL_FROM", "EMAIL_FROM_NAME"];
 const originalEnv = {};
 MAIL_ENV_KEYS.forEach((k) => { originalEnv[k] = process.env[k]; });
 
@@ -36,75 +30,21 @@ const resetEnv = () => {
     process.env.EMAIL_RETRY_DELAY_MS = "1";
 };
 
-const configureGmail = () => {
-    process.env.GOOGLE_CLIENT_ID = "client-id.apps.googleusercontent.com";
-    process.env.GOOGLE_CLIENT_SECRET = "client-secret";
-    process.env.GOOGLE_REFRESH_TOKEN = "1//refresh-token";
-    process.env.GMAIL_USER = "sender@example.com";
+const configureBrevo = () => {
+    process.env.BREVO_API_KEY = "xkeysib-test";
+    process.env.EMAIL_FROM = "sender@example.com";
 };
 
-// Stub the Gmail REST client so no network call is ever made.
-const gmailCalls = [];
-let gmailBehavior = async () => ({ data: { id: "gmail-msg-1" } });
-google.gmail = () => ({
-    users: {
-        messages: {
-            send: async (params, options) => {
-                gmailCalls.push({ params, options });
-                return gmailBehavior(params);
-            }
-        }
-    }
-});
-
-const googleError = ({ status, error, description, code }) => {
-    const e = new Error(error || description || "Google API error");
-    e.status = status;
-    e.code = code ?? status;
-    e.response = { status, data: error ? { error, error_description: description } : { error: { message: description } } };
-    return e;
+// Stub fetch so no network call is ever made.
+const brevoCalls = [];
+const reply = (status, data) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
+let brevoBehavior = async () => reply(201, { messageId: "brevo-msg-1" });
+global.fetch = async (url, options) => {
+    brevoCalls.push({ url, options });
+    return brevoBehavior();
 };
-
-const decodeRaw = (call) => Buffer.from(call.params.requestBody.raw, "base64url").toString("utf8");
-
-// Minimal in-process SMTP server that records delivered messages.
-const startFakeSmtp = () =>
-    new Promise((resolve) => {
-        const received = [];
-        const server = net.createServer((socket) => {
-            let inData = false;
-            let body = "";
-            let pending = "";
-            socket.write("220 fake ESMTP ready\r\n");
-            socket.on("data", (chunk) => {
-                pending += chunk.toString("utf8");
-                let idx;
-                while ((idx = pending.indexOf("\r\n")) !== -1) {
-                    const line = pending.slice(0, idx);
-                    pending = pending.slice(idx + 2);
-                    if (inData) {
-                        if (line === ".") {
-                            inData = false;
-                            received.push(body);
-                            body = "";
-                            socket.write("250 OK queued\r\n");
-                        } else {
-                            body += (line.startsWith("..") ? line.slice(1) : line) + "\r\n";
-                        }
-                        continue;
-                    }
-                    const cmd = line.toUpperCase();
-                    if (cmd.startsWith("EHLO")) socket.write("250-fake\r\n250-AUTH PLAIN LOGIN\r\n250 8BITMIME\r\n");
-                    else if (cmd.startsWith("AUTH")) socket.write("235 2.7.0 Authentication successful\r\n");
-                    else if (cmd === "DATA") { inData = true; socket.write("354 go ahead\r\n"); }
-                    else if (cmd === "QUIT") { socket.write("221 bye\r\n"); socket.end(); }
-                    else socket.write("250 OK\r\n");
-                }
-            });
-            socket.on("error", () => {});
-        });
-        server.listen(0, "127.0.0.1", () => resolve({ server, received, port: server.address().port }));
-    });
+const sentBody = (call) => JSON.parse(call.options.body);
+const decodeSent = (call) => `${sentBody(call).textContent}\n${sentBody(call).htmlContent}`;
 
 (async () => {
     const mail = require("../src/services/mail.service");
@@ -132,234 +72,90 @@ const startFakeSmtp = () =>
     // -----------------------------------------------------------------------
     await runTest("Missing configuration fails loudly with EMAIL_NOT_CONFIGURED", async () => {
         resetEnv();
-        gmailCalls.length = 0;
+        brevoCalls.length = 0;
         await assert.rejects(
-            () => mail.sendEmail("user@example.com", "Hi", "text", "<p>html</p>"),
+            () => mail.sendEmail("user@example.com", "Hi", "text"),
             (err) => err instanceof mail.MailError && err.code === mail.ERROR_CODES.NOT_CONFIGURED
         );
-        assert.strictEqual(gmailCalls.length, 0);
+        assert.strictEqual(brevoCalls.length, 0);
     });
 
-    await runTest("Placeholder values from .env.example count as not configured", async () => {
+    await runTest("Placeholder values count as not configured", () => {
         resetEnv();
-        process.env.GOOGLE_CLIENT_ID = "your_google_client_id";
-        process.env.GOOGLE_CLIENT_SECRET = "your_google_client_secret";
-        process.env.GOOGLE_REFRESH_TOKEN = "your_google_refresh_token";
-        process.env.GMAIL_USER = "your_gmail_address";
-        const status = mail.getMailStatus();
-        assert.strictEqual(status.gmail_api.configured, false);
-        assert.deepStrictEqual(status.active, []);
+        process.env.BREVO_API_KEY = "your_brevo_api_key";
+        process.env.EMAIL_FROM = "your_verified_sender_email";
+        assert.deepStrictEqual(mail.getMailStatus().active, []);
     });
 
-    await runTest("Quoted env values are unwrapped", () => {
+    await runTest("Invalid / empty recipient is rejected before Brevo is called", async () => {
         resetEnv();
-        configureGmail();
-        process.env.GOOGLE_REFRESH_TOKEN = '"1//quoted-token"  ';
-        assert.strictEqual(mail.getMailStatus().gmail_api.configured, true);
-    });
-
-    // -----------------------------------------------------------------------
-    // 3. Gmail API delivery
-    // -----------------------------------------------------------------------
-    await runTest("Invalid / empty recipient is rejected before any provider is called", async () => {
-        resetEnv();
-        configureGmail();
-        gmailCalls.length = 0;
+        configureBrevo();
+        brevoCalls.length = 0;
         for (const bad of ["", null, undefined, "not-an-email", "a b@c.com"]) {
-            await assert.rejects(
-                () => mail.sendEmail(bad, "Hi", "t", "<p>h</p>"),
-                (err) => err.code === mail.ERROR_CODES.INVALID_RECIPIENT
-            );
+            await assert.rejects(() => mail.sendEmail(bad, "Hi", "t"), (err) => err.code === mail.ERROR_CODES.INVALID_RECIPIENT);
         }
-        assert.strictEqual(gmailCalls.length, 0);
+        assert.strictEqual(brevoCalls.length, 0);
     });
 
-    await runTest("Gmail API send builds a valid MIME message (utf-8 subject, text + html parts)", async () => {
+    // -----------------------------------------------------------------------
+    // 3. Brevo delivery
+    // -----------------------------------------------------------------------
+    await runTest("Sends the expected Brevo request", async () => {
         resetEnv();
-        configureGmail();
-        gmailCalls.length = 0;
-        gmailBehavior = async () => ({ data: { id: "abc123" } });
-
-        const result = await mail.sendEmail("patient@example.com", "🔒 Verify Your Account", "code 123456", "<p>code <b>123456</b> – café</p>");
-        assert.deepStrictEqual(result, { provider: "gmail_api", messageId: "abc123" });
-        assert.strictEqual(gmailCalls.length, 1);
-        assert.strictEqual(gmailCalls[0].params.userId, "me");
-
-        const raw = decodeRaw(gmailCalls[0]);
-        assert(/^From: MEDCARE AI <sender@example\.com>/m.test(raw), "From header");
-        assert(/^To: patient@example\.com/m.test(raw), "To header");
-        assert(/^Subject: =\?UTF-8\?[QB]\?/m.test(raw), "Subject must be RFC2047 encoded");
-        assert(/^Date: /m.test(raw) && /^Message-ID: /m.test(raw), "Date and Message-ID present");
-        assert(/Content-Type: multipart\/alternative/.test(raw));
-        assert(/Content-Type: text\/plain/.test(raw) && /Content-Type: text\/html/.test(raw));
-        assert(raw.includes("code 123456"));
-        // every header line must be pure ASCII
-        const headers = raw.split("\r\n\r\n")[0];
-        assert(/^[\x00-\x7F]*$/.test(headers), "headers must be ASCII");
-        // base64url alphabet only
-        assert(/^[A-Za-z0-9_-]+$/.test(gmailCalls[0].params.requestBody.raw));
-    });
-
-    await runTest("EMAIL_FROM_NAME / EMAIL_FROM override the sender", async () => {
-        resetEnv();
-        configureGmail();
-        process.env.EMAIL_FROM_NAME = "Medicare AI";
-        process.env.EMAIL_FROM = "no-reply@example.com";
-        gmailCalls.length = 0;
-        gmailBehavior = async () => ({ data: { id: "x" } });
-        await mail.sendEmail("a@b.com", "s", "t");
-        assert(/^From: Medicare AI <no-reply@example\.com>/m.test(decodeRaw(gmailCalls[0])));
+        configureBrevo();
+        brevoCalls.length = 0;
+        const result = await mail.sendEmail("patient@example.com", "Verify", "code 123456", "<p>123456</p>");
+        assert.deepStrictEqual(result, { provider: "brevo", messageId: "brevo-msg-1" });
+        assert.strictEqual(brevoCalls[0].url, "https://api.brevo.com/v3/smtp/email");
+        assert.strictEqual(brevoCalls[0].options.method, "POST");
+        assert.strictEqual(brevoCalls[0].options.headers["api-key"], "xkeysib-test");
+        assert.deepStrictEqual(sentBody(brevoCalls[0]), {
+            sender: { name: "MEDCARE AI", email: "sender@example.com" },
+            to: [{ email: "patient@example.com" }],
+            subject: "Verify",
+            htmlContent: "<p>123456</p>",
+            textContent: "code 123456"
+        });
     });
 
     // -----------------------------------------------------------------------
     // 4. Failure classification & retry
     // -----------------------------------------------------------------------
-    await runTest("Expired refresh token (invalid_grant) -> EMAIL_AUTH_EXPIRED with fix hint, no retry", async () => {
-        resetEnv();
-        configureGmail();
-        gmailCalls.length = 0;
-        gmailBehavior = async () => { throw googleError({ status: 400, error: "invalid_grant", description: "Token has been expired or revoked." }); };
+    for (const [label, status, data, code, attempts] of [
+        ["bad API key", 401, { code: "unauthorized", message: "Key not found" }, "AUTH_INVALID", 1],
+        ["blocked IP", 401, { code: "unauthorized", message: "We have detected you are using an unrecognised IP address" }, "IP_BLOCKED", 1],
+        ["no credits", 402, { code: "not_enough_credits", message: "Not enough credits" }, "QUOTA_EXCEEDED", 1],
+        ["bad sender", 400, { code: "invalid_parameter", message: "sender is not valid" }, "SENDER_REJECTED", 1],
+        ["server error", 503, {}, "TRANSIENT", 3],
+    ]) {
+        await runTest(`Brevo ${label} -> ${code}`, async () => {
+            resetEnv();
+            configureBrevo();
+            brevoCalls.length = 0;
+            brevoBehavior = async () => reply(status, data);
+            await assert.rejects(() => mail.sendEmail("a@b.com", "s", "t"), (err) => err.code === mail.ERROR_CODES[code]);
+            assert.strictEqual(brevoCalls.length, attempts);
+        });
+    }
 
-        await assert.rejects(
-            () => mail.sendEmail("a@b.com", "s", "t"),
-            (err) =>
-                err.code === mail.ERROR_CODES.AUTH_EXPIRED &&
-                /npm run email:token/.test(err.hint) &&
-                err.retryable === false
-        );
-        assert.strictEqual(gmailCalls.length, 1, "auth errors must not be retried");
-    });
-
-    await runTest("Gmail API disabled in Cloud project is detected", async () => {
+    await runTest("Network errors are retried and then succeed", async () => {
         resetEnv();
-        configureGmail();
-        gmailBehavior = async () => { throw googleError({ status: 403, description: "Gmail API has not been used in project 123 before or it is disabled." }); };
-        await assert.rejects(() => mail.sendEmail("a@b.com", "s", "t"), (err) => err.code === mail.ERROR_CODES.API_DISABLED);
-    });
-
-    await runTest("Insufficient scope is detected", async () => {
-        resetEnv();
-        configureGmail();
-        gmailBehavior = async () => { throw googleError({ status: 403, description: "Request had insufficient authentication scopes." }); };
-        await assert.rejects(() => mail.sendEmail("a@b.com", "s", "t"), (err) => err.code === mail.ERROR_CODES.AUTH_SCOPE);
-    });
-
-    await runTest("Transient network errors are retried and then succeed", async () => {
-        resetEnv();
-        configureGmail();
-        gmailCalls.length = 0;
-        let attempt = 0;
-        gmailBehavior = async () => {
-            attempt++;
-            if (attempt < 3) { const e = new Error("socket hang up"); e.code = "ECONNRESET"; throw e; }
-            return { data: { id: "after-retry" } };
+        configureBrevo();
+        brevoCalls.length = 0;
+        brevoBehavior = async () => {
+            if (brevoCalls.length < 3) throw new TypeError("fetch failed");
+            return reply(201, { messageId: "after-retry" });
         };
-        const result = await mail.sendEmail("a@b.com", "s", "t");
-        assert.strictEqual(result.messageId, "after-retry");
-        assert.strictEqual(gmailCalls.length, 3);
+        assert.strictEqual((await mail.sendEmail("a@b.com", "s", "t")).messageId, "after-retry");
     });
 
-    await runTest("Persistent transient failure gives up after 3 attempts", async () => {
+    await runTest("verifyMailTransport checks the key without sending", async () => {
         resetEnv();
-        configureGmail();
-        gmailCalls.length = 0;
-        gmailBehavior = async () => { const e = new Error("boom"); e.code = "ETIMEDOUT"; throw e; };
-        await assert.rejects(() => mail.sendEmail("a@b.com", "s", "t"), (err) => err.code === mail.ERROR_CODES.TRANSIENT);
-        assert.strictEqual(gmailCalls.length, 3);
-    });
-
-    // -----------------------------------------------------------------------
-    // 5. SMTP provider + fallback (real SMTP conversation against a local fake server)
-    // -----------------------------------------------------------------------
-    const smtp = await startFakeSmtp();
-
-    await runTest("SMTP provider delivers a message", async () => {
-        resetEnv();
-        process.env.SMTP_HOST = "127.0.0.1";
-        process.env.SMTP_PORT = String(smtp.port);
-        process.env.SMTP_SECURE = "false";
-        process.env.SMTP_USER = "smtp-user@example.com";
-        process.env.SMTP_PASS = "pw";
-        smtp.received.length = 0;
-
-        const result = await mail.sendEmail("dest@example.com", "SMTP subject", "smtp body 654321", "<p>smtp body 654321</p>");
-        assert.strictEqual(result.provider, "smtp");
-        assert.strictEqual(smtp.received.length, 1);
-        assert(smtp.received[0].includes("654321"));
-        assert(/^To: dest@example\.com/m.test(smtp.received[0]));
-    });
-
-    await runTest("Falls back to SMTP automatically when the Gmail token is expired", async () => {
-        resetEnv();
-        configureGmail();
-        process.env.SMTP_HOST = "127.0.0.1";
-        process.env.SMTP_PORT = String(smtp.port);
-        process.env.SMTP_SECURE = "false";
-        process.env.SMTP_USER = "smtp-user@example.com";
-        process.env.SMTP_PASS = "pw";
-        smtp.received.length = 0;
-        gmailCalls.length = 0;
-        gmailBehavior = async () => { throw googleError({ status: 400, error: "invalid_grant" }); };
-
-        const result = await mail.sendEmail("dest@example.com", "Fallback", "fallback body 111222");
-        assert.strictEqual(result.provider, "smtp");
-        assert.strictEqual(gmailCalls.length, 1);
-        assert.strictEqual(smtp.received.length, 1);
-        assert(smtp.received[0].includes("111222"));
-    });
-
-    await runTest("EMAIL_PROVIDER=smtp never touches the Gmail API", async () => {
-        resetEnv();
-        configureGmail();
-        process.env.EMAIL_PROVIDER = "smtp";
-        process.env.SMTP_HOST = "127.0.0.1";
-        process.env.SMTP_PORT = String(smtp.port);
-        process.env.SMTP_SECURE = "false";
-        process.env.SMTP_USER = "u";
-        process.env.SMTP_PASS = "p";
-        gmailCalls.length = 0;
-        gmailBehavior = async () => ({ data: { id: "should-not-be-used" } });
-        const result = await mail.sendEmail("dest@example.com", "S", "T");
-        assert.strictEqual(result.provider, "smtp");
-        assert.strictEqual(gmailCalls.length, 0);
-    });
-
-    await runTest("SMTP_PASS / GMAIL_APP_PASSWORD shortcut resolves to smtp.gmail.com:465", () => {
-        resetEnv();
-        process.env.GMAIL_USER = "me@gmail.com";
-        process.env.GMAIL_APP_PASSWORD = "abcd efgh ijkl mnop";
-        const status = mail.getMailStatus();
-        assert.deepStrictEqual(status.active, ["smtp"]);
-    });
-
-    await runTest("verifyMailTransport reports SMTP health without sending", async () => {
-        resetEnv();
-        process.env.SMTP_HOST = "127.0.0.1";
-        process.env.SMTP_PORT = String(smtp.port);
-        process.env.SMTP_SECURE = "false";
-        process.env.SMTP_USER = "u";
-        process.env.SMTP_PASS = "p";
-        smtp.received.length = 0;
-        const report = await mail.verifyMailTransport();
-        assert.strictEqual(report.ok, true);
-        assert.strictEqual(report.results[0].provider, "smtp");
-        assert.strictEqual(smtp.received.length, 0);
-    });
-
-    await runTest("verifyMailTransport explains an expired Gmail refresh token", async () => {
-        resetEnv();
-        configureGmail();
-        const proto = google.auth.OAuth2.prototype;
-        const original = proto.getAccessToken;
-        proto.getAccessToken = async () => { throw googleError({ status: 400, error: "invalid_grant", description: "Token has been expired or revoked." }); };
-        try {
-            const report = await mail.verifyMailTransport();
-            assert.strictEqual(report.ok, false);
-            assert.strictEqual(report.results[0].code, mail.ERROR_CODES.AUTH_EXPIRED);
-            assert(/email:token/.test(report.results[0].hint));
-        } finally {
-            proto.getAccessToken = original;
-        }
+        configureBrevo();
+        brevoCalls.length = 0;
+        brevoBehavior = async () => reply(200, {});
+        assert.strictEqual((await mail.verifyMailTransport()).ok, true);
+        assert.strictEqual(brevoCalls.length, 0);
     });
 
     await runTest("verifyMailTransport on an unconfigured server reports configured=false", async () => {
@@ -374,23 +170,23 @@ const startFakeSmtp = () =>
     // -----------------------------------------------------------------------
     await runTest("sendAccountVerificationMail sends OTP and states the real expiry", async () => {
         resetEnv();
-        configureGmail();
-        gmailCalls.length = 0;
-        gmailBehavior = async () => ({ data: { id: "otp-1" } });
+        configureBrevo();
+        brevoCalls.length = 0;
+        brevoBehavior = async () => reply(201, { messageId: "otp-1" });
 
         await otpUtil.sendAccountVerificationMail("482913", "org@hospital.org", { expiresInMinutes: 5 });
-        const raw = decodeRaw(gmailCalls[0]);
+        const raw = decodeSent(brevoCalls[0]);
         assert(raw.includes("482913"));
         assert(raw.includes("expires in 5 minutes"));
     });
 
     await runTest("sendResetPassMail defaults to a 10 minute expiry", async () => {
         resetEnv();
-        configureGmail();
-        gmailCalls.length = 0;
-        gmailBehavior = async () => ({ data: { id: "otp-2" } });
+        configureBrevo();
+        brevoCalls.length = 0;
+        brevoBehavior = async () => reply(201, { messageId: "otp-2" });
         await otpUtil.sendResetPassMail("100200", "user@example.com");
-        assert(decodeRaw(gmailCalls[0]).includes("valid for 10 minutes"));
+        assert(decodeSent(brevoCalls[0]).includes("valid for 10 minutes"));
     });
 
     await runTest("OTP email HTML escapes its inputs", () => {
@@ -411,18 +207,18 @@ const startFakeSmtp = () =>
     // -----------------------------------------------------------------------
     await runTest("Outbox dispatchNotification delivers through the default sender", async () => {
         resetEnv();
-        configureGmail();
-        gmailCalls.length = 0;
-        gmailBehavior = async () => ({ data: { id: "outbox-1" } });
+        configureBrevo();
+        brevoCalls.length = 0;
+        brevoBehavior = async () => reply(201, { messageId: "outbox-1" });
 
         const result = await outboxService.dispatchNotification({
             recipientEmail: "admin@hospital.org",
             type: "ORGANIZATION_APPROVED",
             payload: { organizationName: "Metro General Hospital" }
         });
-        assert.strictEqual(result.provider, "gmail_api");
-        assert.strictEqual(gmailCalls.length, 1);
-        assert(decodeRaw(gmailCalls[0]).includes("Metro General Hospital"));
+        assert.strictEqual(result.provider, "brevo");
+        assert.strictEqual(brevoCalls.length, 1);
+        assert(decodeSent(brevoCalls[0]).includes("Metro General Hospital"));
     });
 
     // -----------------------------------------------------------------------
@@ -468,7 +264,7 @@ const startFakeSmtp = () =>
         await withOrgMocks(async () => {
             Organization.findOne = async () => null;
             Organization.create = async (doc) => ({ _id: "org1", ...doc });
-            otpUtil.sendAccountVerificationMail = async () => { throw new mail.MailError("boom", { code: mail.ERROR_CODES.AUTH_EXPIRED }); };
+            otpUtil.sendAccountVerificationMail = async () => { throw new mail.MailError("boom", { code: mail.ERROR_CODES.AUTH_INVALID }); };
 
             const out = makeRes();
             await organizationController.register({ body: registerBody() }, out.res);
@@ -484,7 +280,7 @@ const startFakeSmtp = () =>
             Organization.findOne = async () => null;
             Organization.create = async (doc) => ({ _id: "org1", ...doc });
             let received;
-            otpUtil.sendAccountVerificationMail = async (otp, email, opts) => { received = { otp, email, opts }; return { provider: "gmail_api" }; };
+            otpUtil.sendAccountVerificationMail = async (otp, email, opts) => { received = { otp, email, opts }; return { provider: "brevo" }; };
 
             const out = makeRes();
             await organizationController.register({ body: registerBody() }, out.res);
@@ -500,7 +296,7 @@ const startFakeSmtp = () =>
         await withOrgMocks(async () => {
             let saved = false;
             Organization.findOne = async () => ({ email: "apex@hospital.org", isEmailVerified: false, save: async () => { saved = true; } });
-            otpUtil.sendAccountVerificationMail = async () => { throw new mail.MailError("Gmail refresh token is expired", { code: mail.ERROR_CODES.AUTH_EXPIRED }); };
+            otpUtil.sendAccountVerificationMail = async () => { throw new mail.MailError("Brevo API key is invalid", { code: mail.ERROR_CODES.AUTH_INVALID }); };
 
             const out = makeRes();
             await organizationController.resendVerificationOtp({ body: { email: "apex@hospital.org" } }, out.res);
@@ -509,14 +305,14 @@ const startFakeSmtp = () =>
             assert.strictEqual(out.json.emailSent, false);
             assert.strictEqual(out.json.msg, otpUtil.EMAIL_DELIVERY_FAILED_MSG);
             assert(saved, "new OTP is still stored so a later retry works");
-            assert(!/refresh token/i.test(JSON.stringify(out.json)), "internal error text must not leak");
+            assert(!/api key/i.test(JSON.stringify(out.json)), "internal error text must not leak");
         });
     });
 
     await runTest("Resend OTP: success returns 200 with emailSent=true", async () => {
         await withOrgMocks(async () => {
             Organization.findOne = async () => ({ email: "apex@hospital.org", isEmailVerified: false, save: async () => {} });
-            otpUtil.sendAccountVerificationMail = async () => ({ provider: "gmail_api" });
+            otpUtil.sendAccountVerificationMail = async () => ({ provider: "brevo" });
 
             const out = makeRes();
             await organizationController.resendVerificationOtp({ body: { email: "apex@hospital.org" } }, out.res);
@@ -526,7 +322,6 @@ const startFakeSmtp = () =>
     });
 
     // -----------------------------------------------------------------------
-    smtp.server.close();
     MAIL_ENV_KEYS.forEach((k) => {
         if (originalEnv[k] === undefined) delete process.env[k];
         else process.env[k] = originalEnv[k];

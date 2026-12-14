@@ -199,7 +199,7 @@ connectDb()
       defaultDurableWorker.startPolling(5000);
 
       // OTP / notification emails are critical: check the mail transport at boot
-      // so a broken Gmail token is visible immediately instead of failing silently.
+      // so a broken Brevo key is visible immediately instead of failing silently.
       verifyMailTransport()
         .then((report) => {
           if (!report.configured) {
